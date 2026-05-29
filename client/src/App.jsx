@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from './api/client.js';
+import SummaryCards from './components/SummaryCards.jsx';
+import TransactionForm from './components/TransactionForm.jsx';
+import TransactionList from './components/TransactionList.jsx';
+import SavingsSection from './components/SavingsSection.jsx';
+import { currentMonth, formatMonthLabel } from './utils/format.js';
+
+export default function App() {
+  const [month, setMonth] = useState(currentMonth());
+  const [summary, setSummary] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [savingsAccounts, setSavingsAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [savingsSubmitting, setSavingsSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [summaryData, categoryData, transactionData, savingsData] = await Promise.all([
+        api.getSummary(month),
+        api.getCategories(),
+        api.getTransactions(month),
+        api.getSavingsAccounts(),
+      ]);
+      setSummary(summaryData);
+      setCategories(categoryData);
+      setTransactions(transactionData);
+      setSavingsAccounts(savingsData);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  async function handleAddTransaction(body) {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.createTransaction(body);
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(id) {
+    setError(null);
+    try {
+      await api.deleteTransaction(id);
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function runSavingsAction(action) {
+    setSavingsSubmitting(true);
+    setError(null);
+    try {
+      await action();
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingsSubmitting(false);
+    }
+  }
+
+  function handleAddSavingsAccount(body) {
+    return runSavingsAction(() => api.createSavingsAccount(body));
+  }
+
+  function handleAddSavingsMovement(accountId, body) {
+    return runSavingsAction(() => api.createSavingsMovement(accountId, body));
+  }
+
+  function handleDeleteSavingsAccount(id) {
+    return runSavingsAction(() => api.deleteSavingsAccount(id));
+  }
+
+  function shiftMonth(delta) {
+    const [y, m] = month.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    setMonth(d.toISOString().slice(0, 7));
+  }
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <p className="header__eyebrow">Personal finance</p>
+          <h1 className="header__title">Budget App</h1>
+        </div>
+        <nav className="month-nav" aria-label="Select month">
+          <button type="button" className="btn btn--ghost" onClick={() => shiftMonth(-1)}>
+            ←
+          </button>
+          <span className="month-nav__label">{formatMonthLabel(month)}</span>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => shiftMonth(1)}
+            disabled={month >= currentMonth()}
+          >
+            →
+          </button>
+        </nav>
+      </header>
+
+      {error && (
+        <div className="alert" role="alert">
+          {error}
+          <span className="alert__hint">
+            {' '}
+            Make sure PostgreSQL is running and you ran <code>npm run db:init</code>.
+          </span>
+        </div>
+      )}
+
+      <main className="layout">
+        <section className="layout__primary">
+          <SummaryCards summary={summary} loading={loading} />
+          <SavingsSection
+            accounts={savingsAccounts}
+            loading={loading}
+            onAddAccount={handleAddSavingsAccount}
+            onAddMovement={handleAddSavingsMovement}
+            onDeleteAccount={handleDeleteSavingsAccount}
+            submitting={savingsSubmitting}
+          />
+          <div className="card">
+            <h2 className="card__title">Transactions</h2>
+            <TransactionList
+              transactions={transactions}
+              loading={loading}
+              onDelete={handleDelete}
+            />
+          </div>
+        </section>
+
+        <aside className="layout__sidebar">
+          <TransactionForm
+            categories={categories}
+            onSubmit={handleAddTransaction}
+            submitting={submitting}
+          />
+        </aside>
+      </main>
+    </div>
+  );
+}
