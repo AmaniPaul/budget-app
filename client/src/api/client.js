@@ -30,4 +30,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  getSubscriptions: () => request('/api/subscriptions'),
+  createSubscription: (body) =>
+    request('/api/subscriptions', { method: 'POST', body: JSON.stringify(body) }),
+  updateSubscription: (id, body) =>
+    request(`/api/subscriptions/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteSubscription: (id) =>
+    request(`/api/subscriptions/${id}`, { method: 'DELETE' }),
 };

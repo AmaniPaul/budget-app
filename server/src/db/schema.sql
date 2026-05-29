@@ -54,3 +54,19 @@ INSERT INTO savings_accounts (name, goal_amount) VALUES
   ('Emergency fund', 5000),
   ('Vacation', 2000)
 ON CONFLICT (name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  monthly_cost DECIMAL(12, 2) NOT NULL CHECK (monthly_cost > 0),
+  billing_day SMALLINT NOT NULL CHECK (billing_day >= 1 AND billing_day <= 31),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_subscriptions_billing_day ON subscriptions (billing_day);
+
+INSERT INTO subscriptions (name, monthly_cost, billing_day) VALUES
+  ('Spotify', 10.99, 12),
+  ('Gym membership', 45.00, 1),
+  ('Netflix', 15.49, 20)
+ON CONFLICT (name) DO NOTHING;

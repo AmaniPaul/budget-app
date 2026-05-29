@@ -5,6 +5,7 @@ import categoriesRouter from './routes/categories.js';
 import transactionsRouter from './routes/transactions.js';
 import summaryRouter from './routes/summary.js';
 import savingsAccountsRouter from './routes/savingsAccounts.js';
+import subscriptionsRouter from './routes/subscriptions.js';
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use('/api/categories', categoriesRouter);
 app.use('/api/transactions', transactionsRouter);
 app.use('/api/summary', summaryRouter);
 app.use('/api/savings-accounts', savingsAccountsRouter);
+app.use('/api/subscriptions', subscriptionsRouter);
 
 app.use((err, _req, res, _next) => {
   console.error(err);

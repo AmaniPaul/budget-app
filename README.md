@@ -1,6 +1,6 @@
 # Budget App
 
-A personal budgeting web app built with **React**, **Node.js**, **Express**, and **PostgreSQL**. Track income and expenses by month, manage savings accounts with goals, and record deposits or withdrawals.
+A personal budgeting web app built with **React**, **Node.js**, **Express**, and **PostgreSQL**. Track income and expenses by month, recurring subscriptions (monthly cost and billing day), savings accounts with goals, and deposits or withdrawals.
 
 ## Stack
 
@@ -77,6 +77,10 @@ budget-app/
 | DELETE | `/api/savings-accounts/:id` | Delete account (and movements) |
 | POST   | `/api/savings-accounts/:id/movements` | Deposit or withdrawal |
 | DELETE | `/api/savings-accounts/movements/:id` | Delete a movement |
+| GET    | `/api/subscriptions` | List subscriptions + monthly total |
+| POST   | `/api/subscriptions` | Add subscription (`name`, `monthly_cost`, `billing_day`) |
+| PUT    | `/api/subscriptions/:id` | Update subscription |
+| DELETE | `/api/subscriptions/:id` | Delete subscription |
 
 ## Next steps (ideas)
 

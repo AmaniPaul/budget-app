@@ -12,6 +12,8 @@
   --expense: #f07178;
   --savings: #6eb5ff;
   --savings-dim: #4a8fd4;
+  --subscription: #c9a0ff;
+  --subscription-dim: #9b6fd4;
   --radius: 12px;
   --font: 'DM Sans', system-ui, sans-serif;
 }
@@ -399,4 +401,108 @@ select:focus {
 
 .savings-item__delete {
   margin-top: 0.65rem;
+}
+
+.subscriptions-section {
+  margin-bottom: 1.5rem;
+  border-color: var(--subscription-dim);
+}
+
+.subscriptions-section__header {
+  margin-bottom: 0.75rem;
+}
+
+.subscriptions-section__total {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.subscriptions-section__total strong {
+  color: var(--subscription);
+  font-weight: 600;
+}
+
+.subscriptions-section__edit {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.subscription-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.subscription-form__day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.subscription-form__day input {
+  width: 100%;
+}
+
+.subscription-form__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .subscription-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.subscription-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.subscription-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.subscription-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.subscription-item__name {
+  display: block;
+  font-weight: 600;
+}
+
+.subscription-item__billing {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.subscription-item__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.subscription-item__cost {
+  font-weight: 600;
+  color: var(--subscription);
+  font-variant-numeric: tabular-nums;
+  margin-right: 0.25rem;
 }
