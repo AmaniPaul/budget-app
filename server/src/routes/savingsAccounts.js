@@ -15,27 +15,38 @@ const accountSelect = `
     )::float AS balance
   FROM savings_accounts a
   LEFT JOIN savings_movements m ON m.account_id = a.id
+  WHERE a.user_id = $1
 `;
 
-async function getAccountBalance(client, accountId) {
+async function getAccountBalance(client, accountId, userId) {
   const { rows } = await client.query(
     `SELECT COALESCE(
-      SUM(CASE WHEN type = 'deposit' THEN amount ELSE -amount END),
+      SUM(CASE WHEN m.type = 'deposit' THEN m.amount ELSE -m.amount END),
       0
     )::float AS balance
-    FROM savings_movements
-    WHERE account_id = $1`,
-    [accountId],
+    FROM savings_movements m
+    JOIN savings_accounts a ON a.id = m.account_id
+    WHERE m.account_id = $1 AND a.user_id = $2`,
+    [accountId, userId],
   );
   return rows[0].balance;
 }
 
-router.get('/', async (_req, res, next) => {
+async function accountBelongsToUser(client, accountId, userId) {
+  const { rowCount } = await client.query(
+    'SELECT 1 FROM savings_accounts WHERE id = $1 AND user_id = $2',
+    [accountId, userId],
+  );
+  return rowCount > 0;
+}
+
+router.get('/', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `${accountSelect}
        GROUP BY a.id
        ORDER BY a.name`,
+      [req.user.id],
     );
     res.json(rows);
   } catch (err) {
@@ -57,10 +68,10 @@ router.post('/', async (req, res, next) => {
 
   try {
     const { rows } = await pool.query(
-      `INSERT INTO savings_accounts (name, goal_amount)
-       VALUES ($1, $2)
+      `INSERT INTO savings_accounts (user_id, name, goal_amount)
+       VALUES ($1, $2, $3)
        RETURNING id, name, goal_amount::float AS goal_amount, created_at`,
-      [name.trim(), parsedGoal],
+      [req.user.id, name.trim(), parsedGoal],
     );
     res.status(201).json({ ...rows[0], balance: 0 });
   } catch (err) {
@@ -74,8 +85,10 @@ router.post('/', async (req, res, next) => {
 router.delete('/movements/:movementId', async (req, res, next) => {
   try {
     const { rowCount } = await pool.query(
-      'DELETE FROM savings_movements WHERE id = $1',
-      [req.params.movementId],
+      `DELETE FROM savings_movements m
+       USING savings_accounts a
+       WHERE m.id = $1 AND m.account_id = a.id AND a.user_id = $2`,
+      [req.params.movementId, req.user.id],
     );
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Movement not found' });
@@ -89,8 +102,8 @@ router.delete('/movements/:movementId', async (req, res, next) => {
 router.delete('/:id', async (req, res, next) => {
   try {
     const { rowCount } = await pool.query(
-      'DELETE FROM savings_accounts WHERE id = $1',
-      [req.params.id],
+      'DELETE FROM savings_accounts WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id],
     );
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Savings account not found' });
@@ -104,12 +117,13 @@ router.delete('/:id', async (req, res, next) => {
 router.get('/:id/movements', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, amount::float AS amount, type, description, occurred_on, created_at
-       FROM savings_movements
-       WHERE account_id = $1
-       ORDER BY occurred_on DESC, id DESC
+      `SELECT m.id, m.amount::float AS amount, m.type, m.description, m.occurred_on, m.created_at
+       FROM savings_movements m
+       JOIN savings_accounts a ON a.id = m.account_id
+       WHERE m.account_id = $1 AND a.user_id = $2
+       ORDER BY m.occurred_on DESC, m.id DESC
        LIMIT 20`,
-      [req.params.id],
+      [req.params.id, req.user.id],
     );
     res.json(rows);
   } catch (err) {
@@ -121,6 +135,7 @@ router.post('/:id/movements', async (req, res, next) => {
   const { amount, type, description, occurred_on } = req.body;
   const parsedAmount = Number(amount);
   const accountId = req.params.id;
+  const userId = req.user.id;
 
   if (!parsedAmount || parsedAmount <= 0 || !['deposit', 'withdrawal'].includes(type)) {
     return res.status(400).json({
@@ -132,17 +147,13 @@ router.post('/:id/movements', async (req, res, next) => {
   try {
     await client.query('BEGIN');
 
-    const accountCheck = await client.query(
-      'SELECT id FROM savings_accounts WHERE id = $1',
-      [accountId],
-    );
-    if (accountCheck.rowCount === 0) {
+    if (!(await accountBelongsToUser(client, accountId, userId))) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Savings account not found' });
     }
 
     if (type === 'withdrawal') {
-      const balance = await getAccountBalance(client, accountId);
+      const balance = await getAccountBalance(client, accountId, userId);
       if (parsedAmount > balance) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'Withdrawal exceeds account balance' });

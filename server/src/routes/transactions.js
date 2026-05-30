@@ -15,18 +15,20 @@ const transactionSelect = `
     c.type AS category_type
   FROM transactions t
   JOIN categories c ON c.id = t.category_id
+  WHERE c.user_id = $1
 `;
 
 router.get('/', async (req, res, next) => {
   const { month } = req.query;
+  const userId = req.user.id;
 
   try {
     let query = `${transactionSelect} ORDER BY t.occurred_on DESC, t.id DESC`;
-    const params = [];
+    const params = [userId];
 
     if (month) {
       query = `${transactionSelect}
-        WHERE to_char(t.occurred_on, 'YYYY-MM') = $1
+        AND to_char(t.occurred_on, 'YYYY-MM') = $2
         ORDER BY t.occurred_on DESC, t.id DESC`;
       params.push(month);
     }
@@ -49,6 +51,14 @@ router.post('/', async (req, res, next) => {
   }
 
   try {
+    const categoryCheck = await pool.query(
+      'SELECT id FROM categories WHERE id = $1 AND user_id = $2',
+      [category_id, req.user.id],
+    );
+    if (categoryCheck.rowCount === 0) {
+      return res.status(400).json({ error: 'Invalid category_id' });
+    }
+
     const { rows } = await pool.query(
       `INSERT INTO transactions (amount, description, category_id, occurred_on)
        VALUES ($1, $2, $3, COALESCE($4::date, CURRENT_DATE))
@@ -57,14 +67,11 @@ router.post('/', async (req, res, next) => {
     );
 
     const { rows: created } = await pool.query(
-      `${transactionSelect} WHERE t.id = $1`,
-      [rows[0].id],
+      `${transactionSelect} AND t.id = $2`,
+      [req.user.id, rows[0].id],
     );
     res.status(201).json(created[0]);
   } catch (err) {
-    if (err.code === '23503') {
-      return res.status(400).json({ error: 'Invalid category_id' });
-    }
     next(err);
   }
 });
@@ -72,8 +79,10 @@ router.post('/', async (req, res, next) => {
 router.delete('/:id', async (req, res, next) => {
   try {
     const { rowCount } = await pool.query(
-      'DELETE FROM transactions WHERE id = $1',
-      [req.params.id],
+      `DELETE FROM transactions t
+       USING categories c
+       WHERE t.id = $1 AND t.category_id = c.id AND c.user_id = $2`,
+      [req.params.id, req.user.id],
     );
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Transaction not found' });

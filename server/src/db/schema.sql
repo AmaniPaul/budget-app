@@ -1,11 +1,20 @@
 -- Run once to create the database and tables:
 --   createdb budget_app
---   psql budget_app -f server/src/db/schema.sql
+--   npm run db:init
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS categories (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL UNIQUE,
-  type VARCHAR(10) NOT NULL CHECK (type IN ('income', 'expense'))
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(100) NOT NULL,
+  type VARCHAR(10) NOT NULL CHECK (type IN ('income', 'expense')),
+  UNIQUE (user_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS transactions (
@@ -19,23 +28,13 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 CREATE INDEX IF NOT EXISTS idx_transactions_occurred_on ON transactions (occurred_on DESC);
 
-INSERT INTO categories (name, type) VALUES
-  ('Salary', 'income'),
-  ('Freelance', 'income'),
-  ('Other income', 'income'),
-  ('Rent', 'expense'),
-  ('Groceries', 'expense'),
-  ('Transport', 'expense'),
-  ('Dining out', 'expense'),
-  ('Entertainment', 'expense'),
-  ('Other expense', 'expense')
-ON CONFLICT (name) DO NOTHING;
-
 CREATE TABLE IF NOT EXISTS savings_accounts (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(100) NOT NULL,
   goal_amount DECIMAL(12, 2) CHECK (goal_amount IS NULL OR goal_amount > 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS savings_movements (
@@ -50,23 +49,14 @@ CREATE TABLE IF NOT EXISTS savings_movements (
 
 CREATE INDEX IF NOT EXISTS idx_savings_movements_account ON savings_movements (account_id, occurred_on DESC);
 
-INSERT INTO savings_accounts (name, goal_amount) VALUES
-  ('Emergency fund', 5000),
-  ('Vacation', 2000)
-ON CONFLICT (name) DO NOTHING;
-
 CREATE TABLE IF NOT EXISTS subscriptions (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(100) NOT NULL,
   monthly_cost DECIMAL(12, 2) NOT NULL CHECK (monthly_cost > 0),
   billing_day SMALLINT NOT NULL CHECK (billing_day >= 1 AND billing_day <= 31),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, name)
 );
 
 CREATE INDEX IF NOT EXISTS idx_subscriptions_billing_day ON subscriptions (billing_day);
-
-INSERT INTO subscriptions (name, monthly_cost, billing_day) VALUES
-  ('Spotify', 10.99, 12),
-  ('Gym membership', 45.00, 1),
-  ('Netflix', 15.49, 20)
-ON CONFLICT (name) DO NOTHING;

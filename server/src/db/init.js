@@ -5,10 +5,11 @@ import pool from './pool.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const schemaPath = join(__dirname, 'schema.sql');
+const migratePath = join(__dirname, 'migrate-auth.sql');
 
 async function init() {
-  const sql = readFileSync(schemaPath, 'utf8');
-  await pool.query(sql);
+  await pool.query(readFileSync(schemaPath, 'utf8'));
+  await pool.query(readFileSync(migratePath, 'utf8'));
   console.log('Database schema applied successfully.');
   await pool.end();
 }

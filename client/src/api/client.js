@@ -1,19 +1,43 @@
+const TOKEN_KEY = 'budget_app_token';
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
 async function request(path, options = {}) {
-  const res = await fetch(path, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
-  });
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  const token = getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(path, { ...options, headers });
 
   if (res.status === 204) return null;
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error ?? `Request failed (${res.status})`);
+    const err = new Error(data.error ?? `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
 
 export const api = {
+  register: (body) =>
+    request('/api/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body) =>
+    request('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  getMe: () => request('/api/auth/me'),
   getSummary: (month) => request(`/api/summary?month=${month}`),
   getCategories: () => request('/api/categories'),
   getTransactions: (month) => request(`/api/transactions?month=${month}`),

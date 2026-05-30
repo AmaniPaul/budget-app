@@ -13,8 +13,8 @@ router.get('/', async (req, res, next) => {
         COALESCE(SUM(CASE WHEN c.type = 'expense' THEN t.amount ELSE 0 END), 0)::float AS expenses
       FROM transactions t
       JOIN categories c ON c.id = t.category_id
-      WHERE to_char(t.occurred_on, 'YYYY-MM') = $1`,
-      [month],
+      WHERE c.user_id = $1 AND to_char(t.occurred_on, 'YYYY-MM') = $2`,
+      [req.user.id, month],
     );
 
     const income = rows[0].income;

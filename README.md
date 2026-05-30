@@ -1,6 +1,6 @@
 # Budget App
 
-A personal budgeting web app built with **React**, **Node.js**, **Express**, and **PostgreSQL**. Track income and expenses by month, recurring subscriptions (monthly cost and billing day), savings accounts with goals, and deposits or withdrawals.
+A personal budgeting web app built with **React**, **Node.js**, **Express**, and **PostgreSQL**. Sign up or sign in to manage your own data: transactions, subscriptions, and savings — isolated per user with JWT authentication.
 
 ## Stack
 
@@ -47,11 +47,15 @@ budget-app/
 
    Default connection: `postgresql://localhost:5432/budget_app`
 
-4. **Apply the schema** (tables + seed categories):
+   Set a strong `JWT_SECRET` in `server/.env` (see `.env.example`).
+
+4. **Apply the schema**:
 
    ```bash
    npm run db:init
    ```
+
+   **Upgrading an existing database?** `db:init` runs a migration that clears old shared demo data and adds user accounts. For a clean start: `dropdb budget_app && createdb budget_app && npm run db:init`.
 
 5. **Start development** (API + React with hot reload):
 
@@ -59,16 +63,25 @@ budget-app/
    npm run dev
    ```
 
-   Open [http://localhost:5173](http://localhost:5173). The Vite dev server proxies `/api` requests to the Express server.
+   Open [http://localhost:5173](http://localhost:5173). Create an account or sign in. The Vite dev server proxies `/api` requests to the Express server.
+
+## Authentication
+
+- **Register** — `POST /api/auth/register` with `email` and `password` (min 8 characters). Seeds default categories for the new user.
+- **Login** — `POST /api/auth/login` returns a JWT (valid 7 days).
+- **Protected routes** — send `Authorization: Bearer <token>` on all `/api/*` routes except `/api/health` and `/api/auth/register|login`.
 
 ## API endpoints
 
 | Method | Path                    | Description                    |
 | ------ | ----------------------- | ------------------------------ |
 | GET    | `/api/health`           | Health check                   |
-| GET    | `/api/categories`       | List categories                |
-| POST   | `/api/categories`       | Create category                |
-| GET    | `/api/transactions`     | List transactions (`?month=`)  |
+| POST   | `/api/auth/register`    | Create account                 |
+| POST   | `/api/auth/login`       | Sign in, get JWT               |
+| GET    | `/api/auth/me`          | Current user (auth required)   |
+| GET    | `/api/categories`       | List categories (auth)         |
+| POST   | `/api/categories`       | Create category (auth)         |
+| GET    | `/api/transactions`     | List transactions (`?month=`, auth) |
 | POST   | `/api/transactions`     | Create transaction             |
 | DELETE | `/api/transactions/:id` | Delete transaction           |
 | GET    | `/api/summary`          | Monthly income/expenses/balance |
@@ -84,7 +97,6 @@ budget-app/
 
 ## Next steps (ideas)
 
-- User accounts and authentication
 - Budget limits per category
 - Charts and spending trends
 - Export to CSV

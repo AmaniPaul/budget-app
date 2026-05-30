@@ -18,12 +18,14 @@ function validateSubscriptionInput({ name, monthly_cost, billing_day }) {
   return null;
 }
 
-router.get('/', async (_req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, name, monthly_cost::float AS monthly_cost, billing_day, created_at
        FROM subscriptions
+       WHERE user_id = $1
        ORDER BY billing_day, name`,
+      [req.user.id],
     );
 
     const totalMonthly = rows.reduce((sum, s) => sum + s.monthly_cost, 0);
@@ -43,10 +45,10 @@ router.post('/', async (req, res, next) => {
 
   try {
     const { rows } = await pool.query(
-      `INSERT INTO subscriptions (name, monthly_cost, billing_day)
-       VALUES ($1, $2, $3)
+      `INSERT INTO subscriptions (user_id, name, monthly_cost, billing_day)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, name, monthly_cost::float AS monthly_cost, billing_day, created_at`,
-      [name.trim(), Number(monthly_cost), Number(billing_day)],
+      [req.user.id, name.trim(), Number(monthly_cost), Number(billing_day)],
     );
     res.status(201).json(rows[0]);
   } catch (err) {
@@ -69,9 +71,9 @@ router.put('/:id', async (req, res, next) => {
     const { rows, rowCount } = await pool.query(
       `UPDATE subscriptions
        SET name = $1, monthly_cost = $2, billing_day = $3
-       WHERE id = $4
+       WHERE id = $4 AND user_id = $5
        RETURNING id, name, monthly_cost::float AS monthly_cost, billing_day, created_at`,
-      [name.trim(), Number(monthly_cost), Number(billing_day), req.params.id],
+      [name.trim(), Number(monthly_cost), Number(billing_day), req.params.id, req.user.id],
     );
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Subscription not found' });
@@ -88,8 +90,8 @@ router.put('/:id', async (req, res, next) => {
 router.delete('/:id', async (req, res, next) => {
   try {
     const { rowCount } = await pool.query(
-      'DELETE FROM subscriptions WHERE id = $1',
-      [req.params.id],
+      'DELETE FROM subscriptions WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id],
     );
     if (rowCount === 0) {
       return res.status(404).json({ error: 'Subscription not found' });
